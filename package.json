@@ -1,0 +1,38 @@
+{
+  "name": "sunrise-azimuth-map",
+  "version": "0.1.0",
+  "description": "Zero-API-key sunrise/sunset azimuth & terrain obstruction checker map — NOAA solar equations + open DEM (Copernicus via Open-Meteo) + Leaflet. Static site, no build step.",
+  "type": "module",
+  "license": "MIT",
+  "author": "OpenDial-KR",
+  "homepage": "https://opendial-kr.github.io/sunrise-azimuth-map/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/OpenDial-KR/sunrise-azimuth-map.git"
+  },
+  "keywords": [
+    "sunrise",
+    "sunset",
+    "azimuth",
+    "solar-position",
+    "noaa",
+    "terrain",
+    "elevation",
+    "leaflet",
+    "korea"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "bin": {
+    "sunrise-azimuth": "./bin/sunrise-azimuth.mjs"
+  },
+  "exports": {
+    ".": "./src/solar.js",
+    "./elevation": "./src/elevation.js"
+  },
+  "scripts": {
+    "test": "node --test",
+    "start": "python3 -m http.server 8080"
+  }
+}

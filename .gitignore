@@ -1,0 +1,22 @@
+# dependencies (none required at runtime — but ignore them if you add dev tools)
+node_modules/
+
+# logs
+*.log
+npm-debug.log*
+
+# environment / secrets
+.env
+.env.*
+
+# editors & OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# test & build artefacts
+coverage/
+dist/
+*.lcov

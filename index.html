@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#0b1020" />
+    <title>일출·일몰 방위각 지도 — Sunrise Azimuth Map</title>
+    <meta
+      name="description"
+      content="위치와 날짜를 찍어 일출·일몰 방위각과 지형 가림을 확인하는 무료 오픈소스 지도 도구. NOAA 태양 계산식 + 오픈 DEM(약 90m). API 키·빌드 불필요."
+    />
+    <meta property="og:title" content="일출·일몰 방위각 지도 — Sunrise Azimuth Map" />
+    <meta
+      property="og:description"
+      content="위치·날짜를 찍고 일출 방위각과 지형 가림을 확인하세요. MIT 라이선스 오픈소스, API 키 없음."
+    />
+    <meta property="og:type" content="website" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23ffd166'/%3E%3Cstop offset='1' stop-color='%23ff6b35'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='%230b1020'/%3E%3Ccircle cx='32' cy='38' r='13' fill='url(%23g)'/%3E%3Crect x='8' y='40' width='48' height='4' rx='2' fill='%23e8edf7'/%3E%3C/svg%3E"
+    />
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+      crossorigin=""
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div id="app">
+      <aside id="panel" aria-label="Controls">
+        <header class="brand">
+          <div class="brand-mark" aria-hidden="true"><i></i></div>
+          <div class="brand-text">
+            <h1 data-i18n="appTitle">일출·일몰 방위각 지도</h1>
+            <p class="tagline" data-i18n="tagline">위치·날짜를 찍고 일출 방위각과 지형 가림을 확인하세요</p>
+          </div>
+          <div class="lang-switch" role="group" aria-label="Language / 언어">
+            <button type="button" id="lang-ko" data-lang="ko" aria-pressed="true">KO</button>
+            <button type="button" id="lang-en" data-lang="en" aria-pressed="false">EN</button>
+          </div>
+        </header>
+
+        <div class="panel-scroll">
+          <!-- 위치 -->
+          <section class="card" id="sec-location">
+            <h2 data-i18n="sectionLocation">위치</h2>
+            <div class="coord-row">
+              <label class="field">
+                <span data-i18n="latLabel">위도</span>
+                <input id="lat-input" type="number" inputmode="decimal" step="0.0001" min="-90" max="90" autocomplete="off" />
+              </label>
+              <label class="field">
+                <span data-i18n="lngLabel">경도</span>
+                <input id="lng-input" type="number" inputmode="decimal" step="0.0001" min="-180" max="180" autocomplete="off" />
+              </label>
+              <button id="geo-btn" type="button" class="btn ghost icon-btn" aria-label="My location">
+                <span aria-hidden="true">📍</span>
+                <span class="btn-text" data-i18n="geoBtn">내 위치</span>
+              </button>
+            </div>
+            <p class="hint" data-i18n="locHint">지도를 클릭하거나 핀을 끌어 옮겨요.</p>
+            <p class="status" id="geo-status" role="status" aria-live="polite"></p>
+          </section>
+
+          <!-- 날짜·시간대 -->
+          <section class="card" id="sec-date">
+            <h2 data-i18n="sectionDate">날짜·시간대</h2>
+            <div class="date-row">
+              <label class="field">
+                <span data-i18n="dateLabel">날짜</span>
+                <input id="date-input" type="date" />
+              </label>
+              <label class="field">
+                <span data-i18n="tzLabel">시간대</span>
+                <select id="tz-select"></select>
+              </label>
+            </div>
+            <div class="chips" id="date-presets"></div>
+            <p class="hint" data-i18n="tzNote">일광절약시간(DST)은 자동 반영하지 않아요.</p>
+          </section>
+
+          <!-- 태양 정보 -->
+          <section class="card" id="sec-summary">
+            <h2>
+              <span data-i18n="sectionSummary">태양 정보</span>
+              <span id="summary-date" class="h2-sub"></span>
+            </h2>
+            <p id="summary-place" class="summary-place"></p>
+            <div id="summary-cards" class="summary-grid" aria-live="polite"></div>
+            <p id="polar-notice" class="notice" hidden></p>
+          </section>
+
+          <!-- 창문·카메라 방향 비교 -->
+          <section class="card" id="sec-facing">
+            <div class="card-head">
+              <h2 data-i18n="sectionFacing">창문·카메라 방향 비교</h2>
+              <label class="switch" aria-label="Show facing direction">
+                <input type="checkbox" id="facing-toggle" checked />
+                <span class="switch-track" aria-hidden="true"></span>
+              </label>
+            </div>
+            <div id="facing-controls" class="facing-controls">
+              <div class="facing-readout">
+                <span class="facing-readout-label" data-i18n="facingLabel">정면 방위각</span>
+                <output id="facing-value" for="facing-slider">90° · E</output>
+              </div>
+              <input type="range" id="facing-slider" min="0" max="359" step="1" value="90" aria-label="Facing azimuth (degrees from north)" />
+              <p class="hint small" data-i18n="facingSliderHint">창문·베란다·카메라가 바라보는 방향(정북=0°, 시계 방향)을 맞춰 보세요.</p>
+            </div>
+            <div id="facing-results" class="facing-results"></div>
+          </section>
+
+          <!-- 지도 표시 -->
+          <section class="card" id="sec-layers">
+            <h2 data-i18n="sectionLayers">지도 표시</h2>
+            <div class="segmented" role="group" aria-label="Base map">
+              <button type="button" id="tile-satellite" data-tile="satellite" aria-pressed="true" class="active">
+                <span aria-hidden="true">🛰</span> <span data-i18n="tileSat">위성</span>
+              </button>
+              <button type="button" id="tile-osm" data-tile="osm" aria-pressed="false">
+                <span aria-hidden="true">🗺</span> <span data-i18n="tileOsm">일반 지도</span>
+              </button>
+            </div>
+            <div class="toggle-lines">
+              <label class="switch-line">
+                <input type="checkbox" id="fan-toggle" checked />
+                <span data-i18n="fanToggle">하지↔동지 일출 방위각 부채꼴</span>
+              </label>
+            </div>
+            <label class="field">
+              <span data-i18n="rayLenLabel">방위선 길이</span>
+              <select id="len-select"></select>
+            </label>
+          </section>
+
+          <!-- 지형 단면 -->
+          <section class="card" id="sec-terrain">
+            <h2 data-i18n="sectionTerrain">지형 단면·가림 확인</h2>
+            <p id="terrain-status" class="status" role="status" aria-live="polite"></p>
+            <div class="chart-wrap">
+              <canvas id="profile-canvas" role="img" aria-label="Terrain elevation profile along the sunrise ray"></canvas>
+            </div>
+            <p class="chart-caption" data-i18n="terrainAxisCaption">X축: 일출 방위선 거리(km) · Y축: 눈높이 기준 겉보기 높이(m, 곡률 보정)</p>
+            <dl id="terrain-details" class="details-grid"></dl>
+            <p id="terrain-message" class="terrain-message" hidden></p>
+            <p class="hint small" data-i18n="terrainDemNote">
+              DEM 해상도 약 90 m — 개별 건물·소나무·방파제·방풍림은 잡히지 않아요. 위성 지도에서 꼭 교차 확인하세요.
+              관측점은 지면(DEM) 기준이에요.
+            </p>
+            <button id="terrain-retry" type="button" class="btn ghost small" hidden data-i18n="terrainRetry">다시 불러오기</button>
+          </section>
+
+          <footer class="footer">
+            <div class="footer-actions">
+              <button id="copy-link" type="button" class="btn primary" data-i18n="copyLink">링크 복사</button>
+              <a id="repo-link" class="btn ghost" href="https://github.com/OpenDial-KR/sunrise-azimuth-map" target="_blank" rel="noopener" data-i18n="repoLink">GitHub 소스</a>
+            </div>
+            <p class="footer-note" data-i18n="footerNote">
+              천문 계산: NOAA Solar Calculator 식 · 지형: Open-Meteo Elevation (Copernicus DEM 약 90 m) · 지도: Esri World Imagery /
+              OpenStreetMap · MIT License
+            </p>
+          </footer>
+        </div>
+      </aside>
+
+      <main id="map-wrap">
+        <div id="map" aria-label="Map"></div>
+        <div id="map-legend" class="map-legend" aria-hidden="true">
+          <span class="legend-item"><i class="swatch sunrise"></i><span data-i18n="legendSunrise">일출 방위선</span></span>
+          <span class="legend-item"><i class="swatch sunset"></i><span data-i18n="legendSunset">일몰 방위선</span></span>
+          <span class="legend-item"><i class="swatch fan"></i><span data-i18n="legendFan">하지↔동지 일출 범위</span></span>
+          <span class="legend-item"><i class="swatch facing"></i><span data-i18n="legendFacing">창문·카메라 정면</span></span>
+        </div>
+        <div id="toast" class="toast" role="status" aria-live="polite"></div>
+        <noscript><p class="noscript">이 도구는 JavaScript가 필요해요. / This tool needs JavaScript.</p></noscript>
+      </main>
+    </div>
+
+    <script
+      src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+      integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+      crossorigin=""
+    ></script>
+    <script type="module" src="./src/app.js"></script>
+  </body>
+</html>
